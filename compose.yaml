@@ -13,7 +13,7 @@ services:
     ports:
       - "${LABELVLA_PORT:-8002}:8000"
     environment:
-      SAM_BASE: "${SAM_BASE:-http://8.147.114.158:8310}"
+      SAM_BASE: "${SAM_BASE:-}"
     volumes:
       - ./data:/data:ro
       - ./data/.platform:/data/.platform

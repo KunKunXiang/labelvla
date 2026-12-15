@@ -205,15 +205,21 @@ import urllib.parse
 import urllib.request
 import uuid as _uuid
 
-SAM_BASE = os.environ.get('SAM_BASE', 'http://8.147.114.158:8310').rstrip('/')
+SAM_BASE = os.environ.get('SAM_BASE', '').rstrip('/')
 SAM_SESSIONS = {}
 SAM_LOCK = Lock()
+
+
+def _sam_url(path):
+    if not SAM_BASE:
+        raise HTTPException(503, '未配置 SAM 服务地址，请设置 SAM_BASE 环境变量')
+    return SAM_BASE + path
 
 
 def _sam_http(method, path, payload=None, timeout=300):
     data = json.dumps(payload).encode() if payload is not None else None
     headers = {'Content-Type': 'application/json'} if data else {}
-    req = urllib.request.Request(SAM_BASE + path, data=data, headers=headers, method=method)
+    req = urllib.request.Request(_sam_url(path), data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             body = r.read()
@@ -238,7 +244,7 @@ def _sam_upload_session(video_path: Path):
         f'filename="{video_path.name}"\r\nContent-Type: video/mp4\r\n\r\n'
     ).encode() + video_path.read_bytes() + f'\r\n--{boundary}--\r\n'.encode()
     req = urllib.request.Request(
-        SAM_BASE + '/api/sam/session', data=body, method='POST',
+        _sam_url('/api/sam/session'), data=body, method='POST',
         headers={'Content-Type': f'multipart/form-data; boundary={boundary}'})
     try:
         with urllib.request.urlopen(req, timeout=1800) as r:

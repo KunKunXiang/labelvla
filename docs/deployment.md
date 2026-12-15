@@ -19,7 +19,7 @@ bash scripts/check.sh
 LABELVLA_PORT=8002 LABELVLA_UID=$(id -u) LABELVLA_GID=$(id -g) docker compose up -d --build
 ```
 
-确保运行用户能读 data，并能写 `data/.platform` 和 output。SAM 推理独立部署，可通过 `SAM_BASE=http://服务器:8310` 配置，默认沿用既有地址。
+确保运行用户能读 data，并能写 `data/.platform` 和 output。SAM 推理独立部署，需通过 `SAM_BASE=http://服务器:8310` 配置；不配置时 SAM 相关接口不可用。
 
 平台不提供登录和账号系统，所有能访问端口的人都可以直接使用全部功能。请只在内网或受控访问后部署，需要在公网使用时应在前面加反向代理并限制访问。
 
@@ -68,4 +68,4 @@ docker compose logs --tail 100 app
 
 ## 构建依赖下载与缓存
 
-Python 依赖默认从阿里云 PyPI 镜像安装，可用构建参数 PIP_INDEX_URL 覆盖。robam 的本地 .env 通过 LABELVLA_DEPENDENCY_IMAGE 复用本机当前 labelvla-unified:local 镜像中已有的依赖；pip 仍会按 requirements.lock 校验版本，缺失或变更的依赖使用阿里云源。构建会清除缓存镜像内的旧前后端代码，再复制当前项目源码与构建结果。其他机器未配置该变量时默认从 python:3.11-slim 干净构建。
+Python 依赖默认从阿里云 PyPI 镜像安装，可用构建参数 PIP_INDEX_URL 覆盖。可通过 LABELVLA_DEPENDENCY_IMAGE 复用本机已有镜像中的依赖；pip 仍会按 requirements.lock 校验版本，缺失或变更的依赖使用阿里云源。构建会清除缓存镜像内的旧前后端代码，再复制当前项目源码与构建结果。未配置该变量时默认从 python:3.11-slim 干净构建。

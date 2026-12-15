@@ -1,9 +1,9 @@
 // 一步一步截图 + 标注：每张图只讲一步，编号圆圈与箭头按实际元素位置生成
-import * as L from '/home/robam/labelvla-docker/tutorial/tools/lib.mjs';
+import * as L from './lib.mjs';
 import fs from 'fs';
 
 const TASK = Number(process.env.TASK_ID || 10);
-const OUT = '/home/robam/labelvla-docker/tutorial/images/steps';
+const OUT = process.env.SHOT_DIR || '../images/steps';
 fs.mkdirSync(OUT, { recursive: true });
 process.env.SHOT_DIR = OUT;
 

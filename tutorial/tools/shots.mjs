@@ -1,7 +1,7 @@
 // 生成教程静帧：数字截图，配合 HTML 里的步骤说明
 import * as L from './lib.mjs';
 import fs from 'fs';
-process.env.SHOT_DIR = '/home/robam/labelvla-docker/tutorial/images';
+process.env.SHOT_DIR = process.env.SHOT_DIR || '../images';
 const OUT = process.env.SHOT_DIR;
 fs.mkdirSync(OUT, { recursive: true });
 const S = (n) => L.shot(page, n);

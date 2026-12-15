@@ -1,5 +1,5 @@
 // 截图：SAM 面板就绪、点选结果（输出到 ../images）
-import * as L from '/home/robam/labelvla-docker/tutorial/tools/lib.mjs';
+import * as L from './lib.mjs';
 const TASK = Number(process.env.TASK_ID || 10);
 const { browser, ctx } = await L.launch();
 const page = await ctx.newPage();

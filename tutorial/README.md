@@ -79,7 +79,7 @@ bash scripts/start.sh
 
 # ---- 需要重新录素材时才用下面的步骤 ----
 # 演示数据（3 条 Episode，约 9 MB）
-/home/robam/miniconda3/envs/lerobot/bin/python tutorial/tools/gen_templates.py
+python3 tutorial/tools/gen_templates.py
 
 # 任务
 python3 tutorial/tools/mk_task.py            # 新建演示任务，记下任务 ID

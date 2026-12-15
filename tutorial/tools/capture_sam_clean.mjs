@@ -1,8 +1,8 @@
 // 重截 SAM 点选那张：确保画面上只有本次点选的一个轮廓
-import * as L from '/home/robam/labelvla-docker/tutorial/tools/lib.mjs';
+import * as L from './lib.mjs';
 import fs from 'fs';
 const TASK = Number(process.env.TASK_ID || 10);
-const OUT = '/home/robam/labelvla-docker/tutorial/images/steps';
+const OUT = process.env.SHOT_DIR || '../images/steps';
 fs.mkdirSync(OUT, { recursive: true });
 process.env.SHOT_DIR = OUT;
 const { browser, ctx } = await L.launch();

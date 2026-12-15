@@ -2,9 +2,10 @@
 import { chromium } from 'playwright-core';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
 export const API = process.env.LABELVLA_URL || 'http://127.0.0.1:8002';
-export const WORK = '/home/robam/labelvla-docker/tutorial/.work';
+export const WORK = process.env.LABELVLA_WORK || fileURLToPath(new URL('../.work', import.meta.url));
 export const FPS_DIR = path.join(WORK, 'frames');
 export const W = 1600, H = 960;
 const EXE = process.env.HOME + '/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell';

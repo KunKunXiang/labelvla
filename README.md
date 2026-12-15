@@ -1,16 +1,16 @@
 # LabelVLA 数据标注平台
 
-LabelVLA 用来管理和标注机器人数据，支持 LeRobot v2.x / v3.0 格式。基于 LabelVLA 和 LeRobot Studio 开发，提供多相机视频播放、动作片段划分、文本描述、目标框和 SAM 辅助分割。
+LabelVLA 用来管理和标注机器人数据，支持 LeRobot v2.x / v3.0 格式。基于 LabelVLA 和 LeRobot Studio 开发，提供多相机视频播放、动作片段划分、文本描述、目标框和 SAM 辅助分割。平台采用单用户模式，无需登录和账号管理。
 
 任务按流程完成人工标注、验收和发布。标注完成后查看视频，通过后继续后面的节点；有问题就打回重标。发布任务时自动创建 output 版本副本，后续标注和保存直接写入该版本；验收通过后锁定，保留旧版本。
 
-[使用指南（截图 + 录屏）](tutorial/site/index.html) · [部署文档](docs/deployment.md) · [GitHub 源码](https://github.com/KunKunXiang/labelvla) · [Docker 镜像](https://github.com/users/KunKunXiang/packages/container/package/labelvla)
+[使用指南（截图 + 录屏）](tutorial/site/index.html) · [部署文档](docs/deployment.md) · [GitHub 源码](https://github.com/KunKunXiang/labelvla)
 
 ![LabelVLA 标注工作台](docs/images/studio.jpg)
 
 ## 视频介绍
 
-用约 40 秒看一下数据管理、标注、审核和版本保存。视频包含页面截图和 Studio 实际播放片段，没有配音。
+用约 40 秒看一下数据管理、标注、审核和版本保存。视频包含页面截图和 Studio 实际播放片段，没有配音。介绍视频录制于旧版本，其中的登录和负责人选择已经移除。
 
 [![点击播放平台介绍](docs/videos/overview-poster.jpg)](docs/videos/labelvla-overview.mp4)
 
@@ -20,6 +20,7 @@ LabelVLA 用来管理和标注机器人数据，支持 LeRobot v2.x / v3.0 格�
 
 | 功能 | 说明 |
 | --- | --- |
+| 单用户模式 | 无需登录和账号管理，打开后直接使用全部功能 |
 | 数据管理 | 查看数据集的条数、时长、容量、相机和标注进度，用机器人标签区分来源 |
 | Studio 标注 | 播放视频、逐帧查看、划分动作片段，填写描述和标注目标 |
 | SAM 分割 | 点选目标后进行分割与传播跟踪，需要单独部署 SAM 服务 |
@@ -39,7 +40,7 @@ SAM 用来辅助分割和跟踪目标，操作入口在 Studio 右侧的“SAM �
 4. 点击“传播跟踪”，在当前片段内生成逐帧目标框和轨迹。
 5. 等轮廓保存完成后，按 `Ctrl/⌘+S` 保存标注。刷新后再检查框和轮廓是否保留。
 
-SAM 推理服务独立部署，不包含在平台镜像内。当前介绍视频展示了操作入口，还没有演示完整的分割和传播过程。
+SAM 推理服务独立部署，不包含在平台镜像内。部署时通过环境变量 `SAM_BASE` 指定服务地址，例如 `SAM_BASE=http://127.0.0.1:8310`；未配置时 SAM 相关接口会提示未配置。当前介绍视频展示了操作入口，还没有演示完整的分割和传播过程。
 
 ## 使用流程
 
@@ -81,17 +82,17 @@ SAM 推理服务独立部署，不包含在平台镜像内。当前介绍视频�
 
 ## 部署
 
-前后端使用根目录 Dockerfile 和 Compose 一起构建，不再依赖旧镜像内的隐藏源码。执行：
+前后端使用根目录 Dockerfile 和 Compose 一起构建。执行：
 
 ```bash
 mkdir -p data/.platform output
 bash scripts/start.sh
 ```
 
-浏览器访问 `http://服务器IP:8002/`。更新源码后再次执行同一命令。配置、测试和迁移方法见 [部署文档](docs/deployment.md)。
+浏览器访问 `http://服务器IP:8002/`，无需登录。更新源码后再次执行同一命令。平台没有登录鉴权，请只在受控网络访问，或在前面增加反向代理限制访问。配置、测试和迁移方法见 [部署文档](docs/deployment.md)。
 
 ```text
-labelvla-docker/
+labelvla/
 ├── frontend/             # Studio 前端源码，dist 为构建产物
 ├── backend/
 │   ├── bridge.py         # 统一 Web 服务入口
@@ -109,7 +110,7 @@ labelvla-docker/
 
 ## 其他文档
 
-- [使用指南（截图 + 录屏）](tutorial/site/index.html)
+- [使用指南（截图 + 录屏，含旧版登录界面，仅作流程参考）](tutorial/site/index.html)
 - [平台设计](docs/platform-design.md)
 - [数据集版本](docs/dataset-versions.md)
 - [SAM 接口约定](docs/sam3-api-requirements.md)

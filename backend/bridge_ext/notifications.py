@@ -52,13 +52,13 @@ def notify_published(task_id):
     """One attempt per task. No automatic retries after ambiguous network failures."""
     with db_session() as db:
         task = db.execute('SELECT * FROM tasks WHERE id=?', (task_id,)).fetchone()
-        if task is None or not task['assignee']:
+        if task is None:
             return
         task = dict(task)
-        person = db.execute('SELECT * FROM users WHERE username=? AND deleted_at IS NULL', (task['assignee'],)).fetchone()
+        userid = os.environ.get('DINGTALK_USERID', '').strip()
         enabled = os.environ.get('DINGTALK_ENABLED', 'false').lower() == 'true'
         status = 'sending' if enabled else 'disabled'
-        if person is None or person['disabled'] or (person['expires_at'] and person['expires_at'] <= now_iso()) or not person['dingtalk_userid']:
+        if not userid:
             status = 'recipient_missing'
         if enabled and (not os.environ.get('DINGTALK_WEBHOOK') or not os.environ.get('DINGTALK_SECRET')):
             status = 'configuration_missing'
@@ -68,13 +68,13 @@ def notify_published(task_id):
     if status == 'sending':
         try:
             url = signed_url(os.environ['DINGTALK_WEBHOOK'], os.environ['DINGTALK_SECRET'], int(time.time()*1000))
-            payload = make_payload(task, person['dingtalk_userid'], os.environ.get('PLATFORM_PUBLIC_URL', 'http://172.16.122.44:8002'))
+            payload = make_payload(task, userid, os.environ.get('PLATFORM_PUBLIC_URL', 'http://127.0.0.1:8002'))
             _send(url, payload)
             status = 'sent'
         except Exception:
             # Never log webhook, signature, UserID, or exception URLs.
             status = 'failed'
-    labels = {'disabled': '通知未启用，未发送', 'recipient_missing': '负责人未绑定有效钉钉账号，未发送',
+    labels = {'disabled': '通知未启用，未发送', 'recipient_missing': '未配置钉钉接收人，未发送',
               'configuration_missing': '钉钉配置不完整，未发送', 'sent': '已通知任务负责人', 'failed': '通知失败，未自动重试'}
     with db_session() as db:
         db.execute('UPDATE task_notifications SET status=?,updated_at=? WHERE task_id=? AND event=?', (status, now_iso(), task_id, 'published'))

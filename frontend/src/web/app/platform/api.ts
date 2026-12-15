@@ -2,8 +2,6 @@
  * 平台 API 客户端:按 docs/platform-plan.md 0.2 冻结契约编写。
  * 后端(Agent A/B)未就绪时接口会 404/501,页面层自行做空态展示。
  */
-import { setAuth } from './authStore';
-
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -18,10 +16,6 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
-  if (r.status === 401) {
-    setAuth({ user: null, ready: true });
-    throw new ApiError(401, '未登录或会话已过期');
-  }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new ApiError(r.status, (data as { detail?: string }).detail || `请求失败 ${r.status}`);
   return data as T;
@@ -29,18 +23,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 const get = <T>(path: string) => request<T>('GET', path);
 const post = <T>(path: string, body?: unknown) => request<T>('POST', path, body);
-const patch = <T>(path: string, body?: unknown) => request<T>('PATCH', path, body);
-const del = <T>(path: string) => request<T>('DELETE', path);
 
 // ── 类型(契约) ──
-export type Role = 'admin' | 'reviewer' | 'annotator';
-export interface User {
-  id: number; username: string; display_name: string; role: Role;
-  disabled?: boolean; expires_at?: string | null; last_login?: string | null; created_at?: string;
-  dingtalk_userid?: string;
-  must_change_password?: boolean;
-}
-export interface LoginRecord { login_at: string; logout_at?: string | null; ip?: string; device?: string }
 export type EpisodeStatus = 'untagged' | 'labeling' | 'review' | 'approved' | 'rejected';
 export interface DatasetRow {
   robot_tag?: string;
@@ -121,27 +105,8 @@ export const TASK_TYPE_OPTIONS: { value: string; label: string; desc: string }[]
 export const STATUS_LABEL: Record<EpisodeStatus, string> = {
   untagged: '未标注', labeling: '标注中', review: '待审核', approved: '已通过', rejected: '已打回',
 };
-export const ROLE_LABEL: Record<Role, string> = { admin: '管理员', reviewer: '审核员', annotator: '标注员' };
-
 // ── 接口 ──
 export const api = {
-  // auth
-  login: (username: string, password: string) =>
-    post<User>('/api/bridge/auth/login', { username, password }),
-  logout: () => post<{ ok: boolean }>('/api/bridge/auth/logout'),
-  me: () => get<User>('/api/bridge/auth/me'),
-  changePassword: (old_password: string, new_password: string) =>
-    post<{ ok: boolean }>('/api/bridge/auth/password', { old_password, new_password }),
-  // users
-  users: () => get<User[]>('/api/bridge/users'),
-  createUser: (u: { username: string; display_name: string; password: string; role: Role; expires_at?: string | null }) =>
-    post<User>('/api/bridge/users', u),
-  updateUser: (id: number, u: Partial<Pick<User, 'display_name' | 'role' | 'expires_at' | 'disabled'>> & { password?: string }) =>
-    patch<User>(`/api/bridge/users/${id}`, u),
-  bindDingtalk: (id: number, dingtalk_userid: string) => post<{ ok: boolean }>(`/api/bridge/users/${id}/dingtalk`, { dingtalk_userid }),
-  disableUser: (id: number) => post<{ ok: boolean }>(`/api/bridge/users/${id}/disable`),
-  deleteUser: (id: number) => del<{ ok: boolean }>(`/api/bridge/users/${id}`),
-  userLogins: (id: number) => get<LoginRecord[]>(`/api/bridge/users/${id}/logins`),
   // ledger
   datasets: async (trash = false): Promise<DatasetRow[]> => {
     const r = await get<{ datasets?: DatasetRow[]; trash?: (Partial<DatasetRow> & Pick<DatasetRow, 'path' | 'name'>)[] }>(`/api/bridge/admin/datasets${trash ? '?trash=1' : ''}`);

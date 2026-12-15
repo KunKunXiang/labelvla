@@ -5,15 +5,13 @@ import {
 } from 'lucide-react';
 import {
   api, NODE_STATUS_LABEL, STATUS_LABEL, TASK_STATUS_LABEL, TASK_TYPE_OPTIONS,
-  type User, type EpisodeRow, type Task, type TaskDetail, type TaskStats, type VersionRow, type VideoRow,
+  type EpisodeRow, type Task, type TaskDetail, type TaskStats, type VersionRow, type VideoRow,
 } from './api';
 import { WorkflowBuilder, TaskWorkflowDialog } from './WorkflowEditor';
 import { ProgramReport } from './ProgramReport';
 import { TaskFlowControl } from './TaskFlowControl';
 import type { WorkflowCatalog, WorkflowNode } from './api';
 import { usePage, useSelection } from './usePage';
-import { isExpired } from './time';
-import { useAuth } from './authStore';
 import { useLeRobotData, useLeRobotSelection } from '../../../react/contexts/LeRobotContext';
 import { useAnnotation } from '../../annotation/AnnotationContext';
 import { connectServerDataset } from '../serverDataset';
@@ -291,7 +289,7 @@ export function TasksPage() {
             <thead>
               <tr>
                 <th>任务 ID</th><th>任务名称</th><th>关联数据集</th><th>状态</th>
-                <th>处理进度</th><th>标注负责人</th><th>审核负责人</th><th>创建人</th><th>当前节点</th><th>操作</th>
+                <th>处理进度</th><th>当前节点</th><th>操作</th>
               </tr>
             </thead>
             <tbody>
@@ -305,9 +303,6 @@ export function TasksPage() {
                   <td data-label="关联数据集">{task.dataset_name}</td>
                   <td data-label="状态"><span className={`g-status ${statusTone(task.status)}`}>● {TASK_STATUS_LABEL[task.status]}</span></td>
                   <td data-label="处理进度"><Progress value={task.progress} /></td>
-                  <td data-label="标注负责人">{task.assignee_name || task.assignee || '未分配'}</td>
-                  <td data-label="审核负责人">{task.reviewer_name || task.reviewer || '未分配'}</td>
-                  <td data-label="创建人">{task.created_by || '-'}</td>
                   <td data-label="当前节点">{task.nodes.find((n) => n.key === task.current_node)?.name ?? '-'}</td>
                   <td data-label="操作">
                     <div className="g-row-actions">
@@ -343,13 +338,6 @@ export function TaskCreatePage() {
   const [workflow,setWorkflow]=useState<WorkflowNode[]>([]);
   useEffect(() => { api.workflowCatalog().then(setCatalog).catch((e) => setError(`流程配置加载失败：${errText(e)}`)); },[]);
   useEffect(() => { if (catalog) setWorkflow(catalog.templates[taskType].map((node) => ({...node}))); },[catalog,taskType]);
-  const [assignee, setAssignee] = useState('');
-  const [reviewer, setReviewer] = useState('');
-  const [people, setPeople] = useState<User[]>([]);
-  useEffect(() => {
-    api.users().then((users) => setPeople(users.filter((u) => !u.disabled && !isExpired(u.expires_at))))
-      .catch((e) => setError(`负责人列表加载失败：${errText(e)}`));
-  }, []);
   const [createMode, setCreateMode] = useState('new');
   const [baseVersion, setBaseVersion] = useState('');
   const [versionOptions, setVersionOptions] = useState<VersionRow[]>([]);
@@ -374,9 +362,7 @@ export function TaskCreatePage() {
 
   const submit = async () => {
     if (!dataset) { setError('请先选择数据集'); return; }
-    if (workflow.some((node) => node.key==='annotate') && !assignee) { setError('请选择标注负责人'); return; }
     if (!catalog || !workflow.length) { setError('请配置任务流程'); return; }
-    if (!reviewer) { setError('请选择审核负责人'); return; }
     setSubmitting(true);
     setError('');
     try {
@@ -385,8 +371,6 @@ export function TaskCreatePage() {
         dataset,
         task_type: taskType,
         workflow,
-        assignee,
-        reviewer,
         create_mode: createMode,
         base_version_id: baseVersion ? Number(baseVersion) : null,
         description: description.trim(),
@@ -437,18 +421,6 @@ export function TaskCreatePage() {
               </select>
               <small>发布任务后自动创建 output/数据集名/数据集名vN，后续标注和保存都写入该版本，原始数据保留在 data。</small>
             </label>
-            <label className="full">分配给
-              <select value={assignee} required={workflow.some((node) => node.key==='annotate')} onChange={(e) => setAssignee(e.target.value)}>
-                <option value="">请选择标注负责人</option>
-                {people.map((u) => <option key={u.id} value={u.username}>{u.display_name || u.username}（{u.username}）</option>)}
-              </select>
-            </label>
-            <label className="full">审核负责人
-              <select value={reviewer} required onChange={(e) => setReviewer(e.target.value)}>
-                <option value="">请选择审核负责人</option>
-                {people.filter((u) => u.role === 'admin' || u.role === 'reviewer').map((u) => <option key={u.id} value={u.username}>{u.display_name || u.username}（{u.username}）</option>)}
-              </select>
-            </label>
             <label className="full">任务描述
               <textarea
                 rows={3}
@@ -483,7 +455,6 @@ export function TaskDetailPage() {
   const [editingWorkflow,setEditingWorkflow]=useState(false);
   const studio = useLeRobotSelection();
   const annotation = useAnnotation();
-  const { user } = useAuth();
   const [, setPage] = usePage();
   const [selection] = useSelection();
   const taskId = selection.taskId;
@@ -557,9 +528,9 @@ export function TaskDetailPage() {
         <button className="g-button" onClick={() => setPage('tasks')}><ArrowLeft />返回</button>
         <button className="g-button" onClick={() => void load()}><RefreshCw />刷新</button>
         <ShareTask id={task.id} />
-        {user?.role === 'admin' && <TaskFlowControl task={task} onChanged={setTask} />}
-        {(user?.role==='admin' || user?.role==='reviewer') && ['waiting_human','failed'].includes(task.status) && <button className="g-button" disabled={busy} onClick={() => setEditingWorkflow(true)}>编辑流程</button>}
-        {task.status==='failed' && task.nodes.some((node) => node.key==='annotate') && (user?.role==='admin' || user?.role==='reviewer' || user?.username===task.assignee) && <button className="g-button" disabled={busy} onClick={() => void act(() => api.reworkTask(task.id))}>返回标注修正</button>}
+        <TaskFlowControl task={task} onChanged={setTask} />
+        {['waiting_human','failed'].includes(task.status) && <button className="g-button" disabled={busy} onClick={() => setEditingWorkflow(true)}>编辑流程</button>}
+        {task.status==='failed' && task.nodes.some((node) => node.key==='annotate') && <button className="g-button" disabled={busy} onClick={() => void act(() => api.reworkTask(task.id))}>返回标注修正</button>}
         {active && (
           <button className="g-button" disabled={busy} onClick={() => void act(() => api.cancelTask(task.id))}>取消任务</button>
         )}
@@ -586,9 +557,6 @@ export function TaskDetailPage() {
               ['任务类型', task.task_type_label],
               ['所属数据集', task.dataset_name],
               ['Episodes', String(task.episodes_total)],
-              ['标注负责人', task.assignee_name || task.assignee || '未分配'],
-              ['审核负责人', task.reviewer_name || task.reviewer || '未分配'],
-              ['创建人', task.created_by || '-'],
               ['创建时间', fmtTime(task.created_at)],
               ['开始时间', fmtTime(task.started_at)],
               ['结束时间', fmtTime(task.finished_at)],
@@ -642,7 +610,7 @@ export function TaskDetailPage() {
               </div>}
               {node.key === 'qc' && ['blocked', 'done'].includes(node.status) && <div className="g-node-actions" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
                 <EnterAnnotation taskId={task.id} dataset={task.dataset}>查看视频质检</EnterAnnotation>
-                {node.status === 'blocked' && (user?.role === 'admin' || (user?.role === 'reviewer' && user.username === task.reviewer)) && <>
+                {node.status === 'blocked' && <>
                   <button className="g-button g-primary" disabled={busy} onClick={() => { if (window.confirm('确认已检查视频，质检通过并继续打包发布？')) void act(() => api.completeNode(task.id, 'qc')); }}>质检通过</button>
                   <button className="g-button" disabled={busy} onClick={() => { const reason = window.prompt('质检打回原因（必填）'); if (reason?.trim()) void act(() => api.completeNode(task.id, 'qc', 'rejected', reason.trim())); }}>打回重标</button>
                 </>}
@@ -680,7 +648,7 @@ export function TaskDetailPage() {
               {task.events.map((ev) => (
                 <tr key={ev.id}>
                   <td className="g-mono">{fmtTime(ev.at)}</td>
-                  <td>{ev.actor === 'system' ? '系统' : (ev.actor || ev.message.match(/^人工节点由 (.+) 确认完成$/)?.[1] || '未记录')}</td>
+                  <td>{ev.actor === 'system' ? '系统' : ev.actor === 'operator' ? '操作员' : (ev.actor || ev.message.match(/^人工节点由 (.+) 确认完成$/)?.[1] || '未记录')}</td>
                   <td>{ev.node || '-'}</td>
                   <td><span className={`g-status ${ev.level === 'error' ? 'danger' : ev.level === 'warn' ? 'running' : ''}`}>{ev.level}</span></td>
                   <td>{ev.message}</td>

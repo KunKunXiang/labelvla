@@ -133,6 +133,14 @@ def _migrate_task_numbers(db):
     db.execute('CREATE UNIQUE INDEX IF NOT EXISTS tasks_task_number ON tasks(task_number)')
 
 
+def _revise_legacy_package_nodes(db):
+    """Turn only unexecuted production-package nodes into program QC nodes."""
+    candidates = db.execute("SELECT n.task_id FROM task_nodes n JOIN tasks t ON t.id=n.task_id WHERE n.key='package' AND n.status='waiting' AND t.status IN ('pending','waiting_human','failed') AND NOT EXISTS (SELECT 1 FROM task_nodes other WHERE other.task_id=n.task_id AND other.key='program_qc')").fetchall()
+    for row in candidates:
+        db.execute("UPDATE task_nodes SET key='program_qc',name='程序质检',program='annotation_audit' WHERE task_id=? AND key='package'",(row['task_id'],))
+        _event(db,row['task_id'],'program_qc','未执行的生产打包已调整为程序质检；完整数据打包由版本发布节点执行')
+
+
 def _legacy_init_schema():
     from .notifications import init_schema as init_notifications
     init_notifications()
@@ -165,10 +173,7 @@ def _legacy_init_schema():
             if column not in node_columns:
                 db.execute(f'ALTER TABLE task_nodes ADD COLUMN {column} TEXT')
         # Migrate only unexecuted package nodes, preserving completed history.
-        candidates = db.execute("SELECT n.task_id FROM task_nodes n JOIN tasks t ON t.id=n.task_id WHERE n.key='package' AND n.status='waiting' AND t.status IN ('pending','waiting_human','failed') AND NOT EXISTS (SELECT 1 FROM task_nodes other WHERE other.task_id=n.task_id AND other.key='program_qc')").fetchall()
-        for row in candidates:
-            db.execute("UPDATE task_nodes SET key='program_qc',name='程序质检',program='annotation_audit' WHERE task_id=? AND key='package'",(row['task_id'],))
-            _event(db,row['task_id'],'program_qc','未执行的生产打包已调整为程序质检；完整数据打包由版本发布节点执行')
+        _revise_legacy_package_nodes(db)
         from .workflow import LEGACY_PROGRAMS
         for key,program in LEGACY_PROGRAMS.items():
             db.execute('UPDATE task_nodes SET program=? WHERE key=? AND program IS NULL',(program,key))
@@ -684,8 +689,6 @@ def edit_workflow(request: Request, task_id: int, payload: dict):
         if expected!=current:
             raise HTTPException(409,'流程状态已变化，请刷新后重新编辑')
         nodes=normalize(payload.get('workflow'),task['task_type'],legacy_keys=[row['key'] for row in old if row['status']=='done' and row['key']=='package'])
-        if any(n['key']=='annotate' for n in nodes) and not task['assignee']:
-            raise HTTPException(400,'此任务没有标注负责人，不能添加人工标注节点')
         prefix=0
         for row in old:
             if row['status']!='done':break
@@ -762,26 +765,11 @@ def create_task(request: Request, payload: dict):
     task_type = str(payload.get('task_type') or 'video_annotation')
     if task_type not in TASK_TYPES:
         raise HTTPException(400, '未知任务类型')
-    assignee = str(payload.get('assignee') or '').strip()
-    assignee_name = None
-    if task_type == 'video_annotation' and not assignee:
-        raise HTTPException(400, '请选择标注负责人')
-    if assignee:
-        with db_session() as db:
-            person = db.execute('SELECT * FROM users WHERE username=? AND deleted_at IS NULL', (assignee,)).fetchone()
-        if person is None or person['disabled'] or (person['expires_at'] and person['expires_at'] <= now_iso()):
-            raise HTTPException(400, '分配账号不存在、已禁用或已过期')
-        assignee_name = person['display_name'] or person['username']
-    reviewer = str(payload.get('reviewer') or '').strip()
-    reviewer_name = None
-    if not reviewer:
-        raise HTTPException(400, '请选择审核负责人')
-    if reviewer:
-        with db_session() as db:
-            person = db.execute('SELECT * FROM users WHERE username=? AND deleted_at IS NULL', (reviewer,)).fetchone()
-        if person is None or person['disabled'] or person['role'] not in ('admin', 'reviewer') or (person['expires_at'] and person['expires_at'] <= now_iso()):
-            raise HTTPException(400, '审核负责人必须是有效的管理员或审核员')
-        reviewer_name = person['display_name'] or person['username']
+    # No account system: every task belongs to the local operator.
+    assignee = user['username']
+    assignee_name = user.get('display_name') or '操作员'
+    reviewer = user['username']
+    reviewer_name = user.get('display_name') or '操作员'
     source = p
     base_version_id = payload.get('base_version_id')
     if base_version_id is not None:
@@ -796,8 +784,6 @@ def create_task(request: Request, payload: dict):
             raise HTTPException(409, '此历史版本没有完整数据快照，无法继续编辑')
     from .workflow import normalize
     nodes = normalize(payload.get('workflow'),task_type)
-    if any(node['key']=='annotate' for node in nodes) and not assignee:
-        raise HTTPException(400,'请选择标注负责人')
     try:
         info = json.loads((source / 'meta' / 'info.json').read_text(encoding='utf8'))
         episodes = int(info.get('total_episodes') or 0)
@@ -1183,3 +1169,5 @@ def register(app):
 def init_schema():
     from .migrations import ensure
     ensure()
+    with db_session() as db:
+        _revise_legacy_package_nodes(db)

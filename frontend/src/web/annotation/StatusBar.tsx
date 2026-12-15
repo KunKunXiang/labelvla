@@ -3,11 +3,8 @@ import { Button } from '@/ui';
 import { useAnnotation, type EpisodeStatus } from './AnnotationContext';
 import { STATUS_COLORS, STATUS_LABELS } from './EpisodeStatusDot';
 
-const ROLE_LABELS: Record<string, string> = { admin: '管理员', reviewer: '审核员', annotator: '标注员' };
-
 /**
- * 面板顶部状态条:当前 episode 状态 + 按角色/状态可执行的流转按钮。
- * 标注员:开始标注 / 提交审核 / 打回后重提;审核员:通过 / 打回(必填原因)。
+ * 面板顶部状态条:当前 episode 状态 + 可执行的流转按钮。
  */
 export function StatusBar() {
   const a = useAnnotation();
@@ -21,8 +18,7 @@ export function StatusBar() {
   useEffect(() => { setChoosingSkipReason(false); setSkipReason(''); setSkipError(''); },[a?.dataset,a?.episode]);
   if (!a || !a.dataset || a.episode === null || a.episode !== a.currentEpisode) return null;
   const st = a.status.status;
-  const role = a.user?.role;
-  const canAnnotate = !a.readOnly && (!role || role === 'annotator' || role === 'admin');
+  const canAnnotate = !a.readOnly;
   const act = (next: EpisodeStatus, r?: string) => {
     void a.setStatus(next, r);
     setRejecting(false);
@@ -46,11 +42,6 @@ export function StatusBar() {
       <div className="flex items-center gap-1.5">
         <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{backgroundColor: STATUS_COLORS[st]}} />
         <span className="text-[11px] font-medium">{a.status.skipped ? '已跳过标注' : STATUS_LABELS[st]}</span>
-        {a.user && (
-          <span className="ml-auto truncate text-[11px] text-muted-foreground">
-            {a.user.username} · {ROLE_LABELS[a.user.role] ?? a.user.role}
-          </span>
-        )}
       </div>
       {st === 'rejected' && a.status.reject_reason && (
         <p className="m-0 break-all text-[11px] text-red-500">打回原因:{a.status.reject_reason}</p>
@@ -77,7 +68,7 @@ export function StatusBar() {
           </>
         )}
       </div>
-      {a.status.skipped && role!=='reviewer' && !choosingSkipReason && <Button size="sm" variant="outline" className="h-6 text-[11px]" onClick={() => { setSkipReason(a.status.skip_reason || ''); setChoosingSkipReason(true); }}>补充或修改未标注原因</Button>}
+      {a.status.skipped && !choosingSkipReason && <Button size="sm" variant="outline" className="h-6 text-[11px]" onClick={() => { setSkipReason(a.status.skip_reason || ''); setChoosingSkipReason(true); }}>补充或修改未标注原因</Button>}
       {choosingSkipReason && <div className="flex flex-col gap-2 rounded border border-border p-2">
         <label className="text-[11px]">未标注原因（必选）
           <select aria-label="未标注原因" value={skipReason} onChange={(e) => setSkipReason(e.target.value)} className="mt-1 w-full rounded border border-input bg-background p-1 text-xs">

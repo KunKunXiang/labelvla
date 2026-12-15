@@ -1,9 +1,5 @@
-// 平台后端接口封装,契约见 docs/platform-plan.md 0.2 与 docs/platform-design.md 第 3 节。
-// 后端未部署(404/网络错误)时各函数抛 ApiError(404) 或返回 null,调用方退化为本地模式,
-// 保证旧版 bridge.py(无认证/状态/字典接口)下标注流程不受影响。
+// 平台后端接口封装。平台为单用户模式,不再请求登录态。
 
-export type Role = 'admin' | 'reviewer' | 'annotator';
-export type UserInfo = { username: string; role: Role; display_name?: string | null; must_change_password?: boolean };
 export type EpisodeStatus = 'untagged' | 'labeling' | 'review' | 'approved' | 'rejected';
 export type StatusRecord = {
   skipped?: boolean; skip_reason?: string | null; skip_by?: string | null; skip_at?: string | null;
@@ -53,20 +49,6 @@ function normalizeRecord(d: unknown): StatusRecord {
     updated_by: (o.updated_by as string) ?? null,
     updated_at: (o.updated_at as string) ?? null,
   };
-}
-
-/** ready=false 表示平台后端未部署;ready=true 且 user=null 表示未登录(由登录守卫接管)。 */
-export async function fetchMe(): Promise<{ ready: boolean; user: UserInfo | null }> {
-  try {
-    const d = await req('GET', '/api/bridge/auth/me');
-    const user = d && d.username
-      ? { username: String(d.username), role: d.role as Role, display_name: d.display_name ?? null, must_change_password: !!d.must_change_password }
-      : null;
-    return { ready: true, user };
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 401) return { ready: true, user: null };
-    return { ready: false, user: null };
-  }
 }
 
 export async function fetchStatus(dataset: string, episode: number): Promise<StatusRecord> {

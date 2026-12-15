@@ -20,7 +20,7 @@ const CHUNK_ERROR =
   /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Loading chunk \S+ failed|ChunkLoadError/i;
 
 let dialog: HTMLElement | null = null;
-let shown = new Set<string>();
+const shown = new Set<string>();
 
 export function isChunkLoadError(error: unknown): boolean {
   const text = error instanceof Error ? error.message : String(error ?? '');

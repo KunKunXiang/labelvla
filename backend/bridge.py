@@ -458,28 +458,6 @@ def bridge_mask_file(dataset: str, episode: int, key: str, frame: int):
     return FileResponse(p, headers={'Cache-Control': 'private, max-age=3600'})
 
 
-# ── 鉴权闸门:数据面(/file /index /segments /mask_file /sam)以及上游引擎自带的
-#    (/api/fs /api/datasets /api/episode/*)历史上都没有登录校验,任何能访问端口的人
-#    都能读走甚至覆盖标注。这里在中间件里统一补上,不逐个改路由签名。
-#    静态资源挂在 '/' 不走 /api/ 前缀;登录与探活接口按白名单放行。
-PUBLIC_PATHS = frozenset({
-    '/api/health',              # 容器/探活
-    '/api/bridge/auth/login',   # 登录本身
-    '/api/bridge/auth/logout',  # 会话已过期时点退出不应再报 401
-    '/api/bridge/sam/health',   # 外部 SAM 服务状态
-})
-
-
-@app.middleware('http')
-async def require_login(request: Request, call_next):
-    path = request.url.path
-    if path.startswith('/api/') and path not in PUBLIC_PATHS:
-        from bridge_ext.auth import current_user
-        if current_user(request) is None:
-            return JSONResponse({'detail': '未登录或会话已过期'}, status_code=401)
-    return await call_next(request)
-
-
 # Expected API errors retain their original details; unexpected storage/database errors
 # receive a readable message and a log reference without leaking SQL or credentials.
 import sqlite3
@@ -508,14 +486,11 @@ async def platform_error(request: Request, error: Exception):
 
 
 # ── 平台化扩展注册槽(Wave 0):各 bridge_ext 模块在此 register(app) ──
-from bridge_ext import auth as _ext_auth, users as _ext_users
 from bridge_ext import ledger as _ext_ledger, status as _ext_status, \
     dictionary as _ext_dict, qc as _ext_qc, dashboard as _ext_dash, tasks as _ext_tasks, workspaces as _ext_workspaces
 from bridge_ext import migrations as _migrations
 _migrations.acquire_service_lock()
 _migrations.ensure()
-_ext_auth.register(app)
-_ext_users.register(app)
 for _m in (_ext_ledger, _ext_status, _ext_dict, _ext_qc, _ext_dash, _ext_tasks, _ext_workspaces):
     _m.register(app)
 

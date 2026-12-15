@@ -96,9 +96,6 @@ export async function clearFx(page) {
 // ───────────── 应用操作 ─────────────
 export async function login(page) {
   await page.goto(API + '/');
-  await page.getByPlaceholder('用户名').fill(process.env.LABELVLA_USER || 'admin');
-  await page.getByPlaceholder('密码').fill(process.env.LABELVLA_PASS || 'admin123');
-  await page.getByRole('button', { name: '登录' }).click();
   await page.waitForTimeout(1600);
 }
 

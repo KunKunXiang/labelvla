@@ -21,10 +21,8 @@ import { useUrlDrivenSourceController } from '../hooks/useUrlDrivenSourceControl
 import { Upload } from 'lucide-react';
 import { SubtaskBridge } from '../annotation/SubtaskBridge';
 import { AnnotationPanel } from '../annotation/AnnotationPanel';
-import { Login } from './Login';
 import { StudioTaskSave } from './platform/StudioTaskSave';
 import { PlatformPages } from './platform/PlatformPages';
-import { initAuth, useAuth } from './platform/authStore';
 import { usePage } from './platform/usePage';
 import './unified.css';
 
@@ -89,10 +87,7 @@ export function AppShell() {
   const { upsertTask, completeTask, failTask, clear: clearTasks } = useLoading();
   const { history, addHistoryItem, clearHistoryHandleFlag } = useOpenHistory();
 
-  // ── 平台守卫:未登录只显示登录页(Agent C) ──
-  const { user, ready, bypass } = useAuth();
   const [platformPage, setPlatformPage] = usePage();
-  useEffect(() => { void initAuth(); }, []);
 
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [playbackBarVisible, setPlaybackBarVisible] = useState(true);
@@ -290,14 +285,6 @@ export function AppShell() {
   const clearBridge = () => window.dispatchEvent(new Event('studio-external-source', {cancelable: true}));
   const hasData = info !== null && episodes.length > 0;
   const shouldShowSidebar = hasData && sidebarVisible;
-
-  // ── 平台守卫(所有 hook 之后才能 early return;bypass=认证后端未部署) ──
-  if (!ready) {
-    return <div className="flex h-screen items-center justify-center bg-background text-sm text-muted-foreground">加载中…</div>;
-  }
-  if (!user && !bypass) {
-    return <Login />;
-  }
 
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-background text-foreground">

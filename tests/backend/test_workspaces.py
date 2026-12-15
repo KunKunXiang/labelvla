@@ -84,15 +84,10 @@ class WorkspaceTest(unittest.TestCase):
                 for i in range(10): cv2.imwrite(str(masks/f'{i:05d}.png'), np.full((32,32),i,np.uint8))
                 work_digest=digest(work)
                 mapping=[{'source':2,'start':2,'end':5},{'source':0,'start':0,'end':9}]
-                user.update(username='reviewer',role='reviewer')
-                self.assertEqual(client.post('/api/bridge/tasks/1/drafts',json={'source':str(work),'episodes':mapping}).status_code,403)
                 user.update(username='admin',role='admin')
                 draft=client.post('/api/bridge/tasks/1/drafts',json={'source':str(work),'episodes':mapping}).json()['id']
                 self.assertEqual(client.post('/api/bridge/tasks/1/drafts',json={'source':str(work),'episodes':mapping}).status_code,409)
                 self.assertEqual(client.put(f'/api/bridge/drafts/{draft}/file?path=../bad',content=b'x').status_code,400)
-                user.update(username='other')
-                self.assertEqual(client.get(f'/api/bridge/drafts/{draft}/file?path=meta/info.json').status_code,403)
-                user.update(username='admin')
                 stats=client.get(f'/api/bridge/drafts/{draft}/visual-stats?episode=2&start=2&end=5')
                 self.assertEqual(stats.status_code,200,stats.text)
                 self.assertEqual(stats.json()['observation.images.front']['count'],[4])

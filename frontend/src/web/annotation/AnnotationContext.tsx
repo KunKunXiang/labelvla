@@ -1,10 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLeRobotData, useLeRobotPlayback, useLeRobotSelection } from '../../react/contexts/LeRobotContext';
 import { getVisualFeatureNames } from '@/core';
-import { ApiError, DICT_KINDS, fetchBoard, fetchDict, fetchStatus, postDictWord, postStatus, postSkip, type DictKind, type EpisodeStatus, type StatusRecord, type UserInfo } from './platformApi';
-import { useAuth } from '../app/platform/authStore';
+import { ApiError, DICT_KINDS, fetchBoard, fetchDict, fetchStatus, postDictWord, postStatus, postSkip, type DictKind, type EpisodeStatus, type StatusRecord } from './platformApi';
 
-export type { DictKind, EpisodeStatus, StatusRecord, UserInfo } from './platformApi';
+export type { DictKind, EpisodeStatus, StatusRecord } from './platformApi';
 
 export type Point = { frame: number; cx: number; cy: number };
 export type Box = { id: number | null; x: number; y: number; width: number; height: number; label: string; keypoints: Point[]; camera?: string; frame_boxes?: { frame: number; x: number; y: number; w: number; h: number }[]; mask_key?: string };
@@ -28,7 +27,7 @@ type Context = {
   samPropagate: () => Promise<void>; samDiscard: () => Promise<void>;
   samMaskUrl: (frame: number) => string | null;
   // ── 平台化:登录用户 / episode 状态机 / 数据字典 / 问题标注 ──
-  user: UserInfo | null; platformReady: boolean; readOnly: boolean; canReview: boolean;
+  platformReady: boolean; readOnly: boolean; canReview: boolean;
   setSkipped: (skipped: boolean, reason?: string) => Promise<void>;
   status: StatusRecord; setStatus: (next: EpisodeStatus, reason?: string) => Promise<void>;
   statusBoard: Record<number, EpisodeStatus>;
@@ -61,15 +60,13 @@ export function AnnotationProvider({children}: {children: ReactNode}) {
   const [saving, setSaving] = useState(false);
   const [track, setTrack] = useState(false);
   const [boxLabel, setBoxLabel] = useState('目标');
-  // ── 平台化状态:与登录守卫共享用户状态,登录/登出后无需刷新即可生效 ──
-  const {user, ready: authReady, bypass} = useAuth();
-  const platformReady = authReady && !bypass;
+  // ── 平台化状态:单用户模式,无需登录 ──
+  const platformReady = true;
   const [statusRec, setStatusRec] = useState<StatusRecord>({status: 'untagged'});
   const [statusBoard, setStatusBoard] = useState<Record<number, EpisodeStatus>>({});
   const [dict, setDict] = useState<Record<DictKind, string[]>>({skill: [], object: [], target: [], adverb: []});
-  // 审核员全程只读;标注员在「已通过」后不可再改(审核员可打回解锁)
-  const readOnly = !!statusRec.skipped || user?.role === 'reviewer' || (user?.role === 'annotator' && statusRec.status === 'approved');
-  const canReview = user?.role === 'reviewer' || user?.role === 'admin';
+  const readOnly = !!statusRec.skipped;
+  const canReview = true;
   // 当前 episode 状态:随 episode 加载重新拉取,失败退回 untagged(本地模式)
   useEffect(() => {
     setStatusRec({status: 'untagged'});
@@ -102,7 +99,7 @@ export function AnnotationProvider({children}: {children: ReactNode}) {
   const setStatus = async (next: EpisodeStatus, reason?: string) => {
     if (!dataset || episode === null) return;
     const prev = statusRec;
-    setStatusRec({...statusRec, status: next, reject_reason: next === 'rejected' ? (reason ?? '') : null, reviewer: next === 'approved' || next === 'rejected' ? (user?.username ?? null) : statusRec.reviewer});
+    setStatusRec({...statusRec, status: next, reject_reason: next === 'rejected' ? (reason ?? '') : null, reviewer: next === 'approved' || next === 'rejected' ? 'operator' : statusRec.reviewer});
     try {
       setStatusRec(await postStatus(dataset, episode, next, reason));
       refreshBoard();
@@ -193,7 +190,7 @@ export function AnnotationProvider({children}: {children: ReactNode}) {
   // 问题标注:标记无效片段(红色删除线),修正后记录 fixed_at
   const markProblem = (index: number, reason: string) => {
     if (!segments[index]) return;
-    update(segments.map((it, i) => (i === index ? {...it, problem: {reason, by: user?.username ?? '本地', at: new Date().toISOString(), fixed_at: null}} : it)));
+    update(segments.map((it, i) => (i === index ? {...it, problem: {reason, by: 'operator', at: new Date().toISOString(), fixed_at: null}} : it)));
   };
   const fixProblem = (index: number) => {
     if (!segments[index]?.problem) return;
@@ -327,7 +324,7 @@ export function AnnotationProvider({children}: {children: ReactNode}) {
     samReset(); setSamStatus('已放弃该对象,可重新点选');
   };
   const sam: SamState = {mode: samMode, busy: samBusy, status: samStatus, objectId: samObjectId, promptFrame: samPromptFrame, propagated: samPropagated, progress: samProgress, points: samPoints, bbox: samBBox, camera: samCam};
-  const value = useMemo(() => ({dataset,setDataset,episode,currentEpisode:selectedEpisodeIndex,frame:currentFrameIndex,length,segments,selected,select,selectedBox,selectBox,boxLabel,setBoxLabel,dirty,error,saving,track,setTrack,update,save,pause:()=>setPlaying(false),jump:(frame:number)=>{setPlaying(false);setFrameIndex(frame);},cameras,sam,setSamMode,setSamCamera,samPoint,samPropagate,samDiscard,samMaskUrl,showMasks,setShowMasks,user,platformReady,readOnly,canReview,status:statusRec,setStatus,setSkipped,statusBoard,dict,addDictWord,markProblem,fixProblem}), [dataset,episode,selectedEpisodeIndex,currentFrameIndex,length,segments,selected,selectedBox,boxLabel,dirty,error,saving,track,revision,setFrameIndex,setPlaying,samMode,samBusy,samStatus,samObjectId,samPromptFrame,samPropagated,samProgress,samPoints,samBBox,samCam,cameras,samMaskVersion,showMasks,user,platformReady,readOnly,canReview,statusRec,statusBoard,dict]);
+  const value = useMemo(() => ({dataset,setDataset,episode,currentEpisode:selectedEpisodeIndex,frame:currentFrameIndex,length,segments,selected,select,selectedBox,selectBox,boxLabel,setBoxLabel,dirty,error,saving,track,setTrack,update,save,pause:()=>setPlaying(false),jump:(frame:number)=>{setPlaying(false);setFrameIndex(frame);},cameras,sam,setSamMode,setSamCamera,samPoint,samPropagate,samDiscard,samMaskUrl,showMasks,setShowMasks,platformReady,readOnly,canReview,status:statusRec,setStatus,setSkipped,statusBoard,dict,addDictWord,markProblem,fixProblem}), [dataset,episode,selectedEpisodeIndex,currentFrameIndex,length,segments,selected,selectedBox,boxLabel,dirty,error,saving,track,revision,setFrameIndex,setPlaying,samMode,samBusy,samStatus,samObjectId,samPromptFrame,samPropagated,samProgress,samPoints,samBBox,samCam,cameras,samMaskVersion,showMasks,platformReady,readOnly,canReview,statusRec,statusBoard,dict]);
   const ranges = useMemo(() => ({segments, selected, active: !!dataset && episode !== null && episode === selectedEpisodeIndex}), [segments,selected,dataset,episode,selectedEpisodeIndex]);
   return <AnnotationRangesContext.Provider value={ranges}><AnnotationContext.Provider value={value}>{children}</AnnotationContext.Provider></AnnotationRangesContext.Provider>;
 }

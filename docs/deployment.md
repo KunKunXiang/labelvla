@@ -19,7 +19,9 @@ bash scripts/check.sh
 LABELVLA_PORT=8002 LABELVLA_UID=$(id -u) LABELVLA_GID=$(id -g) docker compose up -d --build
 ```
 
-确保运行用户能读 data，并能写 `data/.platform` 和 output。SAM 推理独立部署，可通过 `SAM_BASE=http://服务器:8310` 配置，默认沿用既有地址。初次初始化账号见后端 `bridge_ext/db.py`，已有数据库沿用原账号；重启后需重新登录。
+确保运行用户能读 data，并能写 `data/.platform` 和 output。SAM 推理独立部署，可通过 `SAM_BASE=http://服务器:8310` 配置，默认沿用既有地址。
+
+平台不提供登录和账号系统，所有能访问端口的人都可以直接使用全部功能。请只在内网或受控访问后部署，需要在公网使用时应在前面加反向代理并限制访问。
 
 ## 修改与更新
 
@@ -40,7 +42,7 @@ bash scripts/test.sh
 docker compose logs --tail 100 app
 ```
 
-测试镜像使用临时数据和数据库，不挂载生产 data/output，不发送真实通知。包含任务流程、保存副本、真实视频裁剪、Parquet/标注映射及版本隔离测试。健康检查只能证明服务可访问；浏览器登录、播放与保存仍需单独验证。
+测试镜像使用临时数据和数据库，不挂载生产 data/output，不发送真实通知。包含任务流程、保存副本、真实视频裁剪、Parquet/标注映射及版本隔离测试。健康检查只能证明服务可访问；浏览器播放与保存仍需单独验证。
 
 ## 数据与备份
 
@@ -48,7 +50,7 @@ docker compose logs --tail 100 app
 - `data/.platform`：平台数据库和旧任务数据，单独读写挂载。
 - `output/<名称>/<名称>vN`：新任务完整版本，读写挂载。
 
-完整备份包括代码、data 和 output；在无活动任务时停止服务再复制，可获得一致快照。镜像不包含数据集、平台数据库或账号密码。数据流程见 [数据集保存与版本](dataset-versions.md)。
+完整备份包括代码、data 和 output；在无活动任务时停止服务再复制，可获得一致快照。镜像不包含数据集和平台数据库。数据流程见 [数据集保存与版本](dataset-versions.md)。
 
 ## 目录迁移对照
 

@@ -8,13 +8,11 @@ import { useLeRobotData, useLeRobotSelection, useLeRobotSubtask } from '../../..
 import { useAnnotation } from '../../annotation/AnnotationContext';
 import { connectServerDataset } from '../serverDataset';
 import { getStudioReturnPage, usePage, useSelection } from './usePage';
-import { useAuth } from './authStore';
 
 /** Save the actual exported edits before handing a task to its reviewer. */
 export function StudioTaskSave() {
   const [, setPage] = usePage();
   const [selection, setSelection] = useSelection();
-  const { user } = useAuth();
   const { dataLoader, info, tasks, subtasks, initialize } = useLeRobotData();
   const { effectiveEpisodes: episodesForExport, modifiedEpisodes, deletedEpisodes, trimRanges, selectEpisode, selectedEpisodeIndex } = useLeRobotSelection();
   const { overlay } = useLeRobotSubtask();
@@ -25,10 +23,10 @@ export function StudioTaskSave() {
     let active = true;
     setTaskEditable(false);
     if (selection.taskId) fetch(`/api/bridge/tasks/${selection.taskId}`).then(checked).then((r) => r.json()).then((task) => {
-      if (active) setTaskEditable(task.status === 'waiting_human' && task.current_node === 'annotate' && (user?.role === 'admin' || task.assignee === user?.username));
+      if (active) setTaskEditable(task.status === 'waiting_human' && task.current_node === 'annotate');
     }).catch(() => {});
     return () => { active = false; };
-  }, [selection.taskId, user?.username, user?.role]);
+  }, [selection.taskId]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [percent, setPercent] = useState<number | null>(null);
@@ -110,7 +108,7 @@ export function StudioTaskSave() {
       controller.current = null; setBusy(false);
     }
   };
-  const canSave = !!selection.taskId && taskEditable && user?.role !== 'reviewer';
+  const canSave = !!selection.taskId && taskEditable;
   return <>
     <div className="g-studio-task-actions">
       <Button variant="ghost" size="sm" className="h-8 gap-2 text-xs font-medium text-muted-foreground hover:text-foreground" disabled={busy} onClick={() => {

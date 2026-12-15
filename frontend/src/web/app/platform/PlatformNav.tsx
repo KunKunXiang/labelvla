@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CircleHelp, Database, GitBranch, LayoutDashboard, ListTodo, LogOut, ShieldCheck, Users, Video } from 'lucide-react';
-import { api, ROLE_LABEL } from './api';
-import { setAuth, useAuth } from './authStore';
+import { CircleHelp, Database, GitBranch, LayoutDashboard, ListTodo, ShieldCheck, Video } from 'lucide-react';
+import { api } from './api';
 import { usePage, type PlatformPage } from './usePage';
 
 const MAIN_NAV: { key: Exclude<PlatformPage, null>; label: string; icon: typeof Database }[] = [
@@ -12,14 +11,12 @@ const MAIN_NAV: { key: Exclude<PlatformPage, null>; label: string; icon: typeof 
 const ANNOTATION_NAV = [
   { key: 'videos' as const, label: '视频库', icon: Video },
 ];
-const SYSTEM_NAV: { key: Exclude<PlatformPage, null>; label: string; icon: typeof Database; adminOnly?: boolean }[] = [
+const SYSTEM_NAV: { key: Exclude<PlatformPage, null>; label: string; icon: typeof Database }[] = [
   { key: 'versions', label: '版本管理', icon: GitBranch },
   { key: 'qc', label: '质检管理', icon: ShieldCheck },
-  { key: 'users', label: '用户管理', icon: Users, adminOnly: true },
 ];
 
 export function PlatformNav() {
-  const { user } = useAuth();
   const [page, setPage] = usePage();
   const [taskCount, setTaskCount] = useState(0);
   useEffect(() => {
@@ -27,14 +24,10 @@ export function PlatformNav() {
     api.taskStats().then((s) => { if (alive) setTaskCount(s.running); }).catch(() => { /* 未登录时忽略 */ });
     return () => { alive = false; };
   }, [page]);
-  const logout = async () => {
-    try { await api.logout(); } catch { /* 忽略 */ }
-    setAuth({ user: null });
-  };
   const renderLink = (item: { key: PlatformPage; label: string; icon: typeof Database }) => {
     const Icon = item.icon;
     const active = page === item.key || (item.key === 'datasets' && page === 'episodes') || (item.key === 'tasks' && (page === 'task-create' || page === 'task-detail'));
     return <button key={item.label} className={`g-nav-item ${active ? 'active' : ''}`} onClick={() => setPage(item.key)}><Icon /><span>{item.label}</span>{item.key === 'tasks' && taskCount > 0 && <small>{taskCount}</small>}</button>;
   };
-  return <><header className="g-topbar"><strong className="g-platform-title">数据平台</strong><div className="g-user"><a className="g-help-link" href="/help/" title="打开使用指南"><CircleHelp /><span>帮助中心</span></a><span className="g-avatar">{(user?.display_name || user?.username || '用').slice(0, 1)}</span><span>{user?.display_name || user?.username || '用户'}</span><small>{user ? ROLE_LABEL[user.role] : '管理员'}</small><button title="退出登录" onClick={() => void logout()}><LogOut /></button></div></header><aside className="g-sidebar"><nav><div className="g-nav-group">{MAIN_NAV.map(renderLink)}</div><div className="g-nav-group"><label>标注中心</label>{ANNOTATION_NAV.map(renderLink)}</div><div className="g-nav-group"><label>系统管理</label>{SYSTEM_NAV.filter((item) => !item.adminOnly || user?.role === 'admin').map(renderLink)}</div></nav></aside></>;
+  return <><header className="g-topbar"><strong className="g-platform-title">数据平台</strong><div className="g-user"><a className="g-help-link" href="/help/" title="打开使用指南"><CircleHelp /><span>帮助中心</span></a></div></header><aside className="g-sidebar"><nav><div className="g-nav-group">{MAIN_NAV.map(renderLink)}</div><div className="g-nav-group"><label>标注中心</label>{ANNOTATION_NAV.map(renderLink)}</div><div className="g-nav-group"><label>系统管理</label>{SYSTEM_NAV.map(renderLink)}</div></nav></aside></>;
 }

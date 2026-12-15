@@ -21,15 +21,16 @@
     
 <h1>使用 LabelVLA 完成一次数据标注</h1>
 <p class="lead">本套文档以 3 条 Episode 的示例数据集为例，走一遍从建任务到发布新版本的完整流程。每个章节一页，用左侧导航按顺序阅读；照着做一遍约 15 分钟。</p>
-<p class="lead">示例数据集：<code>tutorial_demo_template</code> · 3 个相机 · 30 FPS<br>登录账号：管理员 <code>admin</code> / <code>admin123</code></p>
+<p class="lead">示例数据集：<code>tutorial_demo_template</code> · 3 个相机 · 30 FPS</p>
+<div class="note">当前版本已移除登录、账号和用户管理，所有功能直接可用。下面的按角色页面、截图和录屏来自旧版，仅用于参考标注与验收流程；页面里的登录、用户管理、负责人选择等步骤不再需要。</div>
 
 <h2>平台的流转方式</h2>
 <p>每个标注任务按同一套节点执行，人工只介入中间两步：</p>
 <table>
   <tr><th>节点</th><th>由谁执行</th><th>做什么</th></tr>
   <tr><td>预处理</td><td>系统</td><td>读取元数据，清点视频和 Parquet</td></tr>
-  <tr><td>人工标注</td><td>标注负责人</td><td>在 Studio 划分片段、写描述、标目标框</td></tr>
-  <tr><td>人工验收</td><td>审核负责人</td><td>播放视频，通过或打回</td></tr>
+  <tr><td>人工标注</td><td>操作员</td><td>在 Studio 划分片段、写描述、标目标框</td></tr>
+  <tr><td>人工验收</td><td>操作员</td><td>播放视频，通过或打回</td></tr>
   <tr><td>程序质检</td><td>系统</td><td>逐条检查是否都标注了（或填写跳过原因）</td></tr>
   <tr><td>版本发布</td><td>系统</td><td>输出独立版本和文件校验摘要</td></tr>
 </table>
@@ -37,7 +38,7 @@
 <h2>按角色看</h2>
 <p>三个人各有一套页面，只讲自己要用到的操作；想把整套流程走一遍，再看后面的「操作指南」。</p>
 <div class="cards">
-  <a class="card" href="role-admin.html"><b>管理员</b><span>账号、数据集、任务调度与接手</span></a>
+  <a class="card" href="role-admin.html"><b>管理员</b><span>数据集、任务调度与接手</span></a>
   <a class="card" href="role-annotator.html"><b>标注员</b><span>领取任务、标注、保存、提交</span></a>
   <a class="card" href="role-reviewer.html"><b>审核员</b><span>验收视频、通过或写清原因打回</span></a>
 </div>

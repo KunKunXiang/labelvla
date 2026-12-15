@@ -1,8 +1,7 @@
-"""B 组共享助手:对 A 组(db/auth)和 bridge.py 的依赖统一收口在这一层。
+"""B 组共享助手:对 A 组(db)和 bridge.py 的依赖统一收口在这一层。
 
-A 组契约(docs/platform-plan.md 0.1 / 设计文档 2.1):
-  bridge_ext.db.get_db() -> sqlite3.Connection(平台库 /data/.platform/platform.db)
-  bridge_ext.auth.current_user(request) -> dict | None(含 id/username/role/must_change_password)
+平台当前为单机单用户模式,不再校验登录和角色。所有接口都以固定的
+本机操作员身份执行;外部部署时请通过网络访问控制保护服务端口。
 
 bridge.py 由 Wave 0 负责改造,本包模块一律惰性 import bridge,避免循环依赖。
 """
@@ -12,13 +11,17 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
 from .db import get_db
-from .auth import current_user
 
-ROLES = ('admin', 'reviewer', 'annotator')
-ROLE_LEVEL = {'admin': 100, 'reviewer': 50, 'annotator': 10}
+OPERATOR = {
+    'id': 0,
+    'username': 'operator',
+    'display_name': '操作员',
+    'role': 'admin',
+    'must_change_password': False,
+}
 
 
 def data_root() -> Path:
@@ -60,17 +63,8 @@ def day_of(ts: float) -> str:
 
 
 def require(request: Request, *roles: str) -> dict:
-    """登录 + 角色校验。roles 为空则只要求登录。未登录 401、越权 403。"""
-    user = current_user(request)
-    if not user:
-        raise HTTPException(401, '未登录')
-    if user.get('disabled'):
-        raise HTTPException(403, '账号已禁用')
-    if user.get('must_change_password'):
-        raise HTTPException(403, '首次登录请先修改密码')
-    if roles and user.get('role') not in roles:
-        raise HTTPException(403, '权限不足')
-    return user
+    """单用户模式:不再登录或校验角色,始终返回本机操作员。"""
+    return dict(OPERATOR)
 
 
 def output_root() -> Path:

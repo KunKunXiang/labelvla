@@ -3,7 +3,6 @@ import { PortalContainerProvider } from '../../../ui/portal-container';
 import { Dashboard } from '../Dashboard';
 import { DatasetList } from '../DatasetList';
 import { QcReport } from '../QcReport';
-import { Users } from '../Users';
 import { EpisodesPage, TaskCreatePage, TaskDetailPage, TasksPage, VersionsPage, VideosPage } from './GeneralPages';
 import { PlatformNav } from './PlatformNav';
 import { usePage } from './usePage';
@@ -28,7 +27,6 @@ export function PlatformPages() {
         {page === 'task-detail' && <TaskDetailPage />}
         {page === 'videos' && <VideosPage />}
         {page === 'versions' && <VersionsPage />}
-        {page === 'users' && <Users />}
         {page === 'qc' && <QcReport />}
       </main>
       </PortalContainerProvider>

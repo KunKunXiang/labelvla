@@ -15,7 +15,7 @@ from bridge_ext import db, tasks, notifications
 
 
 class AppIntegrationTest(unittest.TestCase):
-    def test_authenticated_task_save_publish_and_original_protection(self):
+    def test_task_save_publish_and_original_protection(self):
         with tempfile.TemporaryDirectory(prefix='labelvla_app_') as directory:
             root=Path(directory); data=root/'data'; output=root/'output'
             old_env={key:os.environ.get(key) for key in ('DATA_ROOT','OUTPUT_ROOT','LABELVLA_DATA_ROOTS')}
@@ -27,11 +27,9 @@ class AppIntegrationTest(unittest.TestCase):
             try:
                 app_module=importlib.import_module('bridge')
                 client=TestClient(app_module.app)
-                with db.get_db() as conn: conn.execute("UPDATE users SET must_change_password=0 WHERE username='admin'")
                 self.assertEqual(client.get('/api/health').status_code,200)
                 self.assertEqual(client.get('/').status_code,200)
-                self.assertEqual(client.get('/api/bridge/versions').status_code,401)
-                self.assertEqual(client.post('/api/bridge/auth/login',json={'username':'admin','password':'admin'}).status_code,200)
+                self.assertEqual(client.get('/api/bridge/versions').status_code,200)
                 source=data/'demo';(source/'meta').mkdir(parents=True);(source/'data/chunk-000').mkdir(parents=True)
                 info={'codebase_version':'v2.1','total_episodes':1,'total_frames':10,'fps':10,'features':{}}
                 (source/'meta/info.json').write_text(json.dumps(info))
@@ -41,7 +39,7 @@ class AppIntegrationTest(unittest.TestCase):
                 pq.write_table(pa.table({'episode_index':[0]*10,'frame_index':list(range(10)),'timestamp':[i/10 for i in range(10)]}), source/'data/chunk-000/episode_000000.parquet')
                 def digest():return {str(p.relative_to(source)):hashlib.sha256(p.read_bytes()).hexdigest() for p in source.rglob('*') if p.is_file()}
                 original=digest()
-                response=client.post('/api/bridge/tasks',json={'dataset':str(source),'name':'isolated app test','assignee':'admin','reviewer':'admin'})
+                response=client.post('/api/bridge/tasks',json={'dataset':str(source),'name':'isolated app test'})
                 self.assertEqual(response.status_code,200,response.text)
                 task=response.json();task_id=task['id'];target=output/'demo/demov1'
                 self.assertEqual(task['workspace_path'],str(target));tasks._run_task(task_id)
@@ -67,7 +65,7 @@ class AppIntegrationTest(unittest.TestCase):
                 with tarfile.open(fileobj=io.BytesIO(archive.content)) as tar:self.assertIn('demov1/segments/episode_000000.json',tar.getnames())
                 self.assertEqual(client.post('/api/bridge/segments',params=params,json=annotation).status_code,409)
                 self.assertEqual(digest(),original)
-                print('PASS unified app: auth -> create output version -> save/read -> review/publish -> archive -> original and release protection')
+                print('PASS unified app: create output version -> save/read -> review/publish -> archive -> original and release protection')
             finally:
                 tasks.enqueue,notifications.schedule_published=old_enqueue,old_notify
                 db.DB_PATH=old_db

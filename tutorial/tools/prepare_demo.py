@@ -15,7 +15,6 @@ def call(path, body=None, method=None):
     try: return json.loads(op.open(req, timeout=300).read())
     except urllib.error.HTTPError as e: return {'err': e.code, 'detail': e.read().decode()[:300]}
 
-call('/api/bridge/auth/login', {'username': 'admin', 'password': 'admin123'})
 ws = call(f'/api/bridge/tasks/{TASK}/workspace', {}, method='POST')
 ds = ws.get('dataset')
 print('workspace', ds)

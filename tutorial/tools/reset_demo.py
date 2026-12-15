@@ -27,8 +27,6 @@ def call(path, body=None):
     except urllib.error.HTTPError as e:
         return {'err': e.code, 'detail': e.read().decode()[:200]}
 
-call('/api/bridge/auth/login', {'username': 'admin', 'password': 'admin123'})
-
 db = sqlite3.connect(ROOT / 'data/.platform/platform.db')
 db.row_factory = sqlite3.Row
 tasks = db.execute("SELECT * FROM tasks WHERE name LIKE ? AND dataset = ?", (f'%{KEY}%', f'/data/{KEY}')).fetchall()

@@ -8,9 +8,9 @@
  */
 import { useCallback, useSyncExternalStore } from 'react';
 
-export type PlatformPage = 'dashboard' | 'datasets' | 'episodes' | 'tasks' | 'task-create' | 'task-detail' | 'videos' | 'versions' | 'users' | 'qc' | null;
+export type PlatformPage = 'dashboard' | 'datasets' | 'episodes' | 'tasks' | 'task-create' | 'task-detail' | 'videos' | 'versions' | 'qc' | null;
 
-const PAGE_LIST = ['dashboard', 'datasets', 'episodes', 'tasks', 'task-create', 'task-detail', 'videos', 'versions', 'users', 'qc'] as const;
+const PAGE_LIST = ['dashboard', 'datasets', 'episodes', 'tasks', 'task-create', 'task-detail', 'videos', 'versions', 'qc'] as const;
 
 function parsePage(value: string | null): PlatformPage {
   return PAGE_LIST.includes(value as typeof PAGE_LIST[number]) ? value as Exclude<PlatformPage, null> : null;
@@ -44,7 +44,7 @@ function readIntent(): UrlIntent {
 function syncUrl(page: PlatformPage, selection: PlatformSelection) {
   if (typeof window === 'undefined') return;
   const params = new URLSearchParams();
-  let path = '/';
+  const path = '/';
   if (page === 'task-detail' && selection.taskId) {
     params.set('task', String(selection.taskId));
   } else if (page === 'episodes' && selection.dataset) {
@@ -107,18 +107,4 @@ export function useSelection(): [PlatformSelection, (s: PlatformSelection) => vo
     emitSelection();
   }, []);
   return [selection, setSelection];
-}
-
-/** 登录成功后该落到哪一页:URL 里带了意图就用它,否则按老习惯进数据集页。 */
-export function takeLandingPage(): PlatformPage {
-  if (initial.fromUrl && initial.page && initial.page !== 'dashboard') return initial.page;
-  return 'datasets';
-}
-
-/** 登录后恢复页面状态(直接改状态,绕开 setPage 的"同页不重绘"短路)。 */
-export function resetPageTo(page: PlatformPage) {
-  currentPage = page;
-  if (page) studioReturnPage = page;
-  syncUrl(page, currentSelection);
-  emit();
 }

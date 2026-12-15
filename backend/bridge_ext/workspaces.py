@@ -208,8 +208,6 @@ def _draft(request, draft_id, editable=True):
         if not row:
             raise HTTPException(404, '保存记录不存在')
         draft = dict(row)
-        if draft['owner'] != user['username']:
-            raise HTTPException(403, '不能访问其他人的保存记录')
         if editable:
             _editable(_task(db, draft['task_id']), user)
             if draft['status'] != 'uploading':

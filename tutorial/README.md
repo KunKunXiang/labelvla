@@ -1,6 +1,8 @@
 # LabelVLA 使用指南
 
-文档站已经接进平台：登录后在顶部导航点 **帮助中心**，或直接访问 `/help/`。
+文档站已经接进平台：在顶部导航点 **帮助中心**，或直接访问 `/help/`。
+
+> 当前版本已移除登录、账号和用户管理。文档站里的按角色页面、登录截图和录屏来自旧版，仅用于参考标注、验收流程；页面顶部已加提示。
 
 也可以离线看：双击 [site/index.html](site/index.html)，或把整个 `site/` 目录打包发给别人（`demo.html` 里的录屏是内嵌的，离线能播放）。
 
@@ -67,7 +69,7 @@ tutorial/
 
 ## 重新生成
 
-前置：平台运行在 `http://127.0.0.1:8002`，管理员 `admin / admin123`，演示账号 `zhang / demo123`（标注员）、`lily / demo123`（审核员）。
+前置：平台运行在 `http://127.0.0.1:8002`。当前为单用户模式，无需登录。
 
 ```bash
 # 出页（改了 site/pages.py 或 nav.json 之后）
@@ -79,9 +81,7 @@ bash scripts/start.sh
 # 演示数据（3 条 Episode，约 9 MB）
 /home/robam/miniconda3/envs/lerobot/bin/python tutorial/tools/gen_templates.py
 
-# 账号与任务
-python3 tutorial/tools/setup_demo_users.py   # 建 zhang / lily
-python3 tutorial/tools/fix_users.py          # 重置演示账号密码
+# 任务
 python3 tutorial/tools/mk_task.py            # 新建演示任务，记下任务 ID
 
 # 截图（输出到 images/）
@@ -92,12 +92,13 @@ TASK_ID=<任务ID> node sam_stills.mjs
 TASK_ID=<任务ID> node capture_steps.mjs && TASK_ID=<任务ID> node capture_steps2.mjs
 TASK_ID=<任务ID> node capture_sam_clean.mjs   # 单独重截 SAM 点选那张（会先关掉轮廓预览）
 TASK_ID=<任务ID> node capture_save.mjs        # 单独重截「保存」三张（保存修改前/后、面板保存）
-node capture_roles.mjs                        # 按角色的截图：管理员看板/用户/数据集、审核员质检与任务
+# 旧版按角色截图脚本会访问已移除的页面，仅在需要重制旧截图时参考
+node capture_roles.mjs
 # …… 任务流转到人工验收后再执行：
 TASK_ID=<任务ID> node capture_steps3.mjs && node capture_steps4.mjs
 
 # 录屏：三段依次录，每段录完把 .work/frames 压成 mp4
-TASK_ID=<任务ID> node rec_doc_1.mjs   # 登录 → 建任务 → 进工作区
+TASK_ID=<任务ID> node rec_doc_1.mjs   # 建任务 → 进工作区
 TASK_ID=<任务ID> node rec_doc_2.mjs   # 划片段 → 描述 → 目标框 → 提交
 TASK_ID=<任务ID> node rec_doc_3.mjs   # 审核 → 程序质检 → 发布 → 版本记录
 # 合成：ffmpeg -framerate 25 -i .work/frames/%05d.jpg -c:v libx264 -crf 18 ...
@@ -112,5 +113,5 @@ python3 tutorial/build_site.py
 ## 注意
 
 - 教程第 3 节写明：界面底部提示的 `Q / R / Enter` 片段快捷键在当前版本没有生效，只能用鼠标点轨道和拖拽边界。
-- 截图里主账号显示为 `admin · 管理员`，这是演示环境的实际情况；管理员账号是 `admin` / `admin123`（未改过密码的新部署初始为 `admin`）。
+- 现有截图和录屏来自旧版（含登录/账号/负责人选择），当前版本已移除这些功能；部分素材生成脚本仍依赖旧版界面，重新录制前需要先更新。
 - 演示数据在 `data/tutorial_demo_template/`，演示任务可在「任务管理」里查看；`reset_demo.py` 能把任务复位，不需要时直接删除即可。

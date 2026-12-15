@@ -141,11 +141,9 @@ class WorkspaceTest(unittest.TestCase):
                 self.assertEqual((first['version'],second['version']),('V1.0','V2.0'))
                 self.assertEqual(digest(release1),first_digest)
                 # Start a new task from a published version, keeping the original lineage.
-                from bridge_ext import notifications
-                old_require, old_enqueue, old_notify = tasks.require, tasks.enqueue, notifications.schedule_published
+                old_require, old_enqueue = tasks.require, tasks.enqueue
                 tasks.require = lambda *args: user
                 tasks.enqueue = lambda *args: None
-                notifications.schedule_published = lambda *args: None
                 try:
                     with ws.db_session() as conn:
                         version_id = conn.execute("SELECT id FROM versions WHERE version='V1.0'").fetchone()[0]
@@ -161,7 +159,7 @@ class WorkspaceTest(unittest.TestCase):
                         self.assertEqual(conn.execute('SELECT status FROM dataset_status WHERE dataset=? AND episode=0',(str(fork_path),)).fetchone()[0],'labeling')
                     self.assertEqual(digest(release1),first_digest)
                 finally:
-                    tasks.require, tasks.enqueue, notifications.schedule_published = old_require, old_enqueue, old_notify
+                    tasks.require, tasks.enqueue = old_require, old_enqueue
 
                 self.assertTrue((release1/'snapshot/demo_V1.0/meta/info.json').is_file())
                 with ws.db_session() as conn:

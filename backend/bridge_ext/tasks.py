@@ -142,8 +142,6 @@ def _revise_legacy_package_nodes(db):
 
 
 def _legacy_init_schema():
-    from .notifications import init_schema as init_notifications
-    init_notifications()
     with db_session() as db:
         db.executescript(_SCHEMA)
         _migrate_task_numbers(db)
@@ -811,8 +809,6 @@ def create_task(request: Request, payload: dict):
         create_output(db, dict(db.execute('SELECT * FROM tasks WHERE id=?', (task_id,)).fetchone()), source)
         _event(db, task_id, None, f'任务创建 · {TASK_TYPE_LABEL[task_type]} · {p.name}', actor=user['username'])
     enqueue(task_id)
-    from .notifications import schedule_published
-    schedule_published(task_id)
     return get_task(request, task_id)
 
 

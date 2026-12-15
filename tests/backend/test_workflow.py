@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0,os.environ.get('LABELVLA_BRIDGE_DIR',str(Path(__file__).resolve().parents[2] / 'backend')))
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
-from bridge_ext import db, tasks as t, workflow as w, workspaces as ws, notifications as notify, exclusions
+from bridge_ext import db, tasks as t, workflow as w, workspaces as ws, exclusions
 
 
 class WorkflowTest(unittest.TestCase):
@@ -28,13 +28,13 @@ class WorkflowTest(unittest.TestCase):
             return path
         bridge.safe_dataset=safe;sys.modules['bridge']=bridge
         self.previous_db=db.DB_PATH;db.DB_PATH=self.root/'.platform/platform.db'
-        self.previous_require=t.require;self.previous_enqueue=t.enqueue;self.previous_notify=notify.schedule_published
+        self.previous_require=t.require;self.previous_enqueue=t.enqueue
         self.user={'username':'admin','role':'admin'}
         def require(request,*roles):
             if roles and self.user['role'] not in roles:raise HTTPException(403,'forbidden')
             return self.user
         self.previous_ws_require=ws.require;ws.require=require
-        t.require=require;t.enqueue=lambda task_id:None;notify.schedule_published=lambda task_id:None
+        t.require=require;t.enqueue=lambda task_id:None
         db.init_db();t.init_schema();exclusions.init_schema()
         app=FastAPI();app.include_router(t.router);self.client=TestClient(app)
         self.source=self.root/'source';(self.source/'meta').mkdir(parents=True);(self.source/'segments').mkdir()
@@ -48,7 +48,7 @@ class WorkflowTest(unittest.TestCase):
 
     def tearDown(self):
         ws.require=self.previous_ws_require
-        t.require=self.previous_require;t.enqueue=self.previous_enqueue;notify.schedule_published=self.previous_notify
+        t.require=self.previous_require;t.enqueue=self.previous_enqueue
         db.DB_PATH=self.previous_db
         if self.previous_bridge is None:sys.modules.pop('bridge',None)
         else:sys.modules['bridge']=self.previous_bridge

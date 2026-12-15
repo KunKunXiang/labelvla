@@ -21,9 +21,8 @@ def acquire_service_lock():
     except BlockingIOError: raise RuntimeError('同一平台数据库已有运行实例，请勿重复启动')
 
 def _baseline():
-    from . import db, notifications, tasks, workspaces, exclusions
+    from . import db, tasks, workspaces, exclusions
     db._legacy_init_db()
-    notifications._legacy_init_schema()
     tasks._legacy_init_schema()
     workspaces._legacy_init_schema()
     exclusions._legacy_init_schema()
@@ -41,7 +40,18 @@ def _reliability():
             dataset TEXT PRIMARY KEY,hidden INTEGER NOT NULL DEFAULT 0,robot_tag TEXT,
             deleted_at TEXT,deleted_by TEXT,trash_key TEXT UNIQUE)''')
 
-MIGRATIONS = [(1, 'adopt_existing_schema', _baseline), (2, 'persistent_tasks_and_dataset_preferences', _reliability)]
+def _drop_retired_account_and_notification_tables():
+    from .db import get_db
+    with get_db() as conn:
+        for table in ('users', 'login_logs', 'task_notifications'):
+            conn.execute(f'DROP TABLE IF EXISTS {table}')
+
+
+MIGRATIONS = [
+    (1, 'adopt_existing_schema', _baseline),
+    (2, 'persistent_tasks_and_dataset_preferences', _reliability),
+    (3, 'drop_retired_account_and_notification_tables', _drop_retired_account_and_notification_tables),
+]
 
 def ensure():
     global _running

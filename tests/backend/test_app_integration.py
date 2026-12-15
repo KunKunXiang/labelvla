@@ -11,7 +11,7 @@ import unittest
 
 sys.path.insert(0, os.environ.get('LABELVLA_BRIDGE_DIR', str(Path(__file__).resolve().parents[2]/'backend')))
 from fastapi.testclient import TestClient
-from bridge_ext import db, tasks, notifications
+from bridge_ext import db, tasks
 
 
 class AppIntegrationTest(unittest.TestCase):
@@ -22,8 +22,8 @@ class AppIntegrationTest(unittest.TestCase):
             os.environ.update(DATA_ROOT=str(data),OUTPUT_ROOT=str(output),LABELVLA_DATA_ROOTS=f'{data}:{output}')
             old_db=db.DB_PATH;db.DB_PATH=data/'.platform/platform.db'
             previous=sys.modules.pop('bridge',None)
-            old_enqueue,old_notify=tasks.enqueue,notifications.schedule_published
-            tasks.enqueue=lambda *args:None;notifications.schedule_published=lambda *args:None
+            old_enqueue=tasks.enqueue
+            tasks.enqueue=lambda *args:None
             try:
                 app_module=importlib.import_module('bridge')
                 client=TestClient(app_module.app)
@@ -67,7 +67,7 @@ class AppIntegrationTest(unittest.TestCase):
                 self.assertEqual(digest(),original)
                 print('PASS unified app: create output version -> save/read -> review/publish -> archive -> original and release protection')
             finally:
-                tasks.enqueue,notifications.schedule_published=old_enqueue,old_notify
+                tasks.enqueue=old_enqueue
                 db.DB_PATH=old_db
                 sys.modules.pop('bridge',None)
                 if previous is not None:sys.modules['bridge']=previous

@@ -107,8 +107,6 @@ labelvla-docker/
 
 标注保存在 output 版本的 `segments/` 中，平台数据库位于 `data/.platform/platform.db`。data、output、node_modules 和前端构建产物均不提交 Git。
 
-钉钉通知模块默认关闭，接收人通过环境变量配置，实际 @效果尚待验证。配置方法见[钉钉通知说明](docs/dingtalk.md)。
-
 ## 其他文档
 
 - [使用指南（截图 + 录屏）](tutorial/site/index.html)
